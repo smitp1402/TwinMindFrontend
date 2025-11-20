@@ -170,3 +170,74 @@
 .floatingIcon {
     animation: float 6s ease-in-out infinite;
 }
+
+/* File Preview Styles */
+.filesPreview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.fileChip {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: #fff;
+    transition: all 0.2s ease;
+    backdrop-filter: blur(10px);
+}
+
+.fileChip:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.2);
+    transform: translateY(-1px);
+}
+
+.fileChip svg {
+    flex-shrink: 0;
+    color: #aaa;
+}
+
+.fileName {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.fileSize {
+    color: #888;
+    font-size: 0.75rem;
+}
+
+.removeFile {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #aaa;
+    font-size: 1.2rem;
+    line-height: 1;
+    padding: 0;
+    transition: all 0.2s ease;
+    margin-left: 0.25rem;
+}
+
+.removeFile:hover {
+    background: rgba(255, 100, 100, 0.3);
+    color: #ff6b6b;
+    transform: scale(1.1);
+}
