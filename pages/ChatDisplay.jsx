@@ -12,6 +12,7 @@ export default function ChatDisplay() {
     const [isConnected, setIsConnected] = useState(false);
     const [selectedFiles, setSelectedFiles] = useState([]);
     const [isUploading, setIsUploading] = useState(false);
+    const [errorMessage, setErrorMessage] = useState('');
     const fileInputRef = useRef(null);
 
     // Initialize connection manager on component mount
@@ -29,22 +30,16 @@ export default function ChatDisplay() {
     const handleSend = async () => {
         if (!query.trim() && selectedFiles.length === 0) return;
 
+        setErrorMessage(''); // Clear previous errors
         setIsUploading(true);
         try {
             // 1. Upload files if any
             let uploadedFiles = [];
             if (selectedFiles.length > 0) {
                 console.log('Uploading files...');
-                // Note: This will fail if backend is not running/endpoint doesn't exist
-                // For demo purposes, we'll simulate success if fetch fails
-                try {
-                    const userId = 1; // Hardcoded for now, replace with actual user ID from context/auth
-                    uploadedFiles = await uploadService.uploadFiles(selectedFiles, userId);
-                    console.log('Files uploaded successfully:', uploadedFiles);
-                } catch (error) {
-                    console.warn('Backend upload failed (expected if no backend), simulating success for demo:', error);
-                    uploadedFiles = selectedFiles.map(f => ({ name: f.name, status: 'simulated_upload' }));
-                }
+                const userId = 1; // Hardcoded for now
+                uploadedFiles = await uploadService.uploadFiles(selectedFiles, userId);
+                console.log('Files uploaded successfully:', uploadedFiles);
             }
 
             // 2. Send message with file references
@@ -58,7 +53,7 @@ export default function ChatDisplay() {
             setSelectedFiles([]);
         } catch (error) {
             console.error('Error sending message:', error);
-            alert('Failed to send message. Please try again.');
+            setErrorMessage(error.message || 'Failed to send message. Please try again.');
         } finally {
             setIsUploading(false);
         }
@@ -86,6 +81,7 @@ export default function ChatDisplay() {
 
     const removeFile = (index) => {
         setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+        setErrorMessage('');
     };
 
     // Show disconnected page when backend is offline
@@ -152,6 +148,13 @@ export default function ChatDisplay() {
                                     </button>
                                 </div>
                             ))}
+                        </div>
+                    )}
+
+                    {/* Error Message Display */}
+                    {errorMessage && (
+                        <div className={styles.errorMessage} style={{ color: '#ef4444', marginBottom: '8px', fontSize: '0.9rem' }}>
+                            {errorMessage}
                         </div>
                     )}
 

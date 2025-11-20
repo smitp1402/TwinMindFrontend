@@ -33,7 +33,30 @@ export const uploadService = {
             });
 
             if (!response.ok) {
-                throw new Error(`Upload failed: ${response.statusText}`);
+                let errorMessage = `Upload failed: ${response.statusText}`;
+                try {
+                    const errorText = await response.text();
+                    try {
+                        const errorData = JSON.parse(errorText);
+                        if (errorData.detail) {
+                            errorMessage = typeof errorData.detail === 'string'
+                                ? errorData.detail
+                                : JSON.stringify(errorData.detail);
+                        } else if (errorData.message) {
+                            errorMessage = typeof errorData.message === 'string'
+                                ? errorData.message
+                                : JSON.stringify(errorData.message);
+                        } else if (typeof errorData === 'string') {
+                            errorMessage = errorData;
+                        }
+                    } catch (e) {
+                        // If parsing JSON fails, use the raw text if available
+                        if (errorText) errorMessage = errorText;
+                    }
+                } catch (e) {
+                    // If reading text fails, use the default error message
+                }
+                throw new Error(errorMessage);
             }
 
             return await response.json();
