@@ -11,9 +11,12 @@ export default function ChatDisplay() {
     const [query, setQuery] = useState('');
     const [isConnected, setIsConnected] = useState(false);
     const [selectedFiles, setSelectedFiles] = useState([]);
+    const [messages, setMessages] = useState([]);
     const [isUploading, setIsUploading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const fileInputRef = useRef(null);
+    const messagesEndRef = useRef(null);
+    const chatContainerRef = useRef(null);
 
     // Initialize connection manager on component mount
     useEffect(() => {
@@ -27,33 +30,118 @@ export default function ChatDisplay() {
         return unsubscribe;
     }, []);
 
+    // Auto-scroll to bottom when messages change
+    useEffect(() => {
+        // Use setTimeout to ensure DOM has updated
+        const scrollToBottom = () => {
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            } else if (chatContainerRef.current) {
+                // Fallback: scroll container to bottom
+                chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+            }
+        };
+        
+        // Small delay to ensure DOM updates
+        const timeoutId = setTimeout(scrollToBottom, 100);
+        
+        return () => clearTimeout(timeoutId);
+    }, [messages]);
+
     const handleSend = async () => {
         if (!query.trim() && selectedFiles.length === 0) return;
 
         setErrorMessage(''); // Clear previous errors
+        
+        const currentQuery = query.trim();
+        const currentFiles = [...selectedFiles];
+        
+        // Clear input immediately
+        setQuery('');
+        setSelectedFiles([]);
+
+        // Add user message to chat
+        const userMessage = {
+            id: Date.now(),
+            type: 'user',
+            text: currentQuery || '',
+            files: currentFiles.map(file => ({
+                name: file.name,
+                size: file.size,
+            })),
+            timestamp: new Date(),
+            status: 'sending'
+        };
+        setMessages(prev => [...prev, userMessage]);
+        
+        // Force scroll after adding message
+        setTimeout(() => {
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            } else if (chatContainerRef.current) {
+                chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+            }
+        }, 100);
+
         setIsUploading(true);
         try {
             // 1. Upload files if any
             let uploadedFiles = [];
-            if (selectedFiles.length > 0) {
+            if (currentFiles.length > 0) {
                 console.log('Uploading files...');
                 const userId = 1; // Hardcoded for now
-                uploadedFiles = await uploadService.uploadFiles(selectedFiles, userId);
+                
+                // Update message status to processing
+                setMessages(prev => prev.map(msg => 
+                    msg.id === userMessage.id 
+                        ? { ...msg, status: 'processing' }
+                        : msg
+                ));
+                
+                // Scroll after status update
+                setTimeout(() => {
+                    if (messagesEndRef.current) {
+                        messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                    } else if (chatContainerRef.current) {
+                        chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+                    }
+                }, 100);
+                
+                uploadedFiles = await uploadService.uploadFiles(currentFiles, userId);
                 console.log('Files uploaded successfully:', uploadedFiles);
             }
 
-            // 2. Send message with file references
-            console.log('Sending message:', {
-                text: query,
-                files: uploadedFiles
-            });
+            // 2. Send message with file references (if there's text)
+            if (currentQuery.trim()) {
+                console.log('Sending message:', {
+                    text: currentQuery,
+                    files: uploadedFiles
+                });
+            }
 
-            // Reset state
-            setQuery('');
-            setSelectedFiles([]);
+            // Update message status to completed
+            setMessages(prev => prev.map(msg => 
+                msg.id === userMessage.id 
+                    ? { 
+                        ...msg, 
+                        status: 'completed',
+                        uploadedFiles: uploadedFiles
+                    }
+                    : msg
+            ));
+
+            // Query API call disabled - removed
+
         } catch (error) {
             console.error('Error sending message:', error);
             setErrorMessage(error.message || 'Failed to send message. Please try again.');
+            
+            // Update message status to error
+            setMessages(prev => prev.map(msg => 
+                msg.id === userMessage.id 
+                    ? { ...msg, status: 'error', error: error.message }
+                    : msg
+            ));
         } finally {
             setIsUploading(false);
         }
@@ -112,11 +200,69 @@ export default function ChatDisplay() {
             <ConnectionStatus />
 
             <main className={styles.mainContent}>
-                <div className={styles.header}>
-                    <h1 className={styles.title}>How can I help you?</h1>
-                    <p className={styles.subtitle}>Ask anything, upload docs, or speak your mind.</p>
+                {/* Chat Messages Container */}
+                <div ref={chatContainerRef} className={styles.chatContainer}>
+                    {messages.length === 0 ? (
+                        <div className={styles.welcomeMessage}>
+                            <h1 className={styles.title}>How can I help you?</h1>
+                            <p className={styles.subtitle}>Ask anything, upload docs, or speak your mind.</p>
+                        </div>
+                    ) : (
+                        <div className={styles.messagesList}>
+                            {messages.map((message) => (
+                                <div
+                                    key={message.id}
+                                    className={`${styles.message} ${styles[message.type]}`}
+                                >
+                                    <div className={styles.messageContent}>
+                                        {message.files && message.files.length > 0 && (
+                                            <div className={styles.messageFiles}>
+                                                {message.files.map((file, idx) => (
+                                                    <div key={idx} className={styles.messageFile}>
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                                                            <polyline points="14 2 14 8 20 8"></polyline>
+                                                        </svg>
+                                                        <span>{file.name}</span>
+                                                        <span className={styles.messageFileSize}>
+                                                            ({(file.size / 1024).toFixed(1)} KB)
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {message.text && (
+                                            <div className={styles.messageText}>{message.text}</div>
+                                        )}
+                                        {message.status === 'processing' && (
+                                            <div className={styles.processingIndicator}>
+                                                <div className={styles.spinner}></div>
+                                                <span>Processing files...</span>
+                                            </div>
+                                        )}
+                                        {message.status === 'sending' && (
+                                            <div className={styles.processingIndicator}>
+                                                <div className={styles.spinner}></div>
+                                                <span>Uploading...</span>
+                                            </div>
+                                        )}
+                                        {message.status === 'error' && (
+                                            <div className={styles.errorIndicator}>
+                                                <span>Error: {message.error || 'Failed to process'}</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className={styles.messageTime}>
+                                        {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </div>
+                                </div>
+                            ))}
+                            <div ref={messagesEndRef} />
+                        </div>
+                    )}
                 </div>
 
+                {/* Input Area */}
                 <div className={styles.inputWrapper}>
                     {/* Hidden file input */}
                     <input
