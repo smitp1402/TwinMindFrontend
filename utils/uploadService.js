@@ -24,7 +24,7 @@ export const uploadService = {
 
         try {
             // Append user_id to the URL query parameters
-            const url = new URL(`${BACKEND_URL}/upload`);
+            const url = new URL(`${BACKEND_URL}/api/upload`);  
             url.searchParams.append('user_id', userId);
 
             const response = await fetch(url.toString(), {
